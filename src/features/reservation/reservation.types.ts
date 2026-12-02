@@ -24,5 +24,5 @@ export type ReservationRecord = ReservationDraft & {
   protectionPricePerDay: number
   total: number
   vehiclePricePerDay?: number
-  status: 'confirmed'
+  status: 'confirmed' | 'cancelled' | 'pending'
 }

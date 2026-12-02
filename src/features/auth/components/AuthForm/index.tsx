@@ -16,12 +16,12 @@ export function AuthForm({ mode, onSuccess }: AuthFormProps) {
   const [message, setMessage] = useState('')
   const [isError, setIsError] = useState(false)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    const result = mode === 'login'
+    const result = await (mode === 'login'
       ? authenticate({ email: String(data.get('email') ?? ''), password: String(data.get('password') ?? '') })
-      : register({ name: String(data.get('name') ?? ''), email: String(data.get('email') ?? ''), password: String(data.get('password') ?? '') })
+      : register({ name: String(data.get('name') ?? ''), email: String(data.get('email') ?? ''), password: String(data.get('password') ?? '') }))
 
     setMessage(result.message)
     setIsError(!result.success)
@@ -32,7 +32,7 @@ export function AuthForm({ mode, onSuccess }: AuthFormProps) {
     <form className={styles.form} onSubmit={handleSubmit}>
       {mode === 'register' && <label htmlFor={nameId}>Nome completo<input id={nameId} name="name" autoComplete="name" required /></label>}
       <label htmlFor={emailId}>E-mail<input id={emailId} name="email" type="email" autoComplete="email" required /></label>
-      <label htmlFor={passwordId}>Senha<input id={passwordId} name="password" type="password" minLength={6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required /></label>
+      <label htmlFor={passwordId}>Senha<input id={passwordId} name="password" type="password" minLength={mode === 'register' ? 8 : 1} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required /></label>
       {message && <p aria-live="polite" className={isError ? styles.error : styles.success}>{message}</p>}
       <button type="submit">{mode === 'login' ? 'Entrar' : 'Criar cadastro'}</button>
     </form>

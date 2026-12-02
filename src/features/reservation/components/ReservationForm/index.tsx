@@ -1,9 +1,11 @@
-﻿import { useState, type FormEvent, type ReactNode, type SyntheticEvent } from 'react'
+﻿import { useEffect, useState, type FormEvent, type ReactNode, type SyntheticEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { vehicles } from '../../../fleet/vehicles'
+import { listVehicles } from '../../../fleet/vehicle.service'
+import { getSession } from '../../../auth'
+import { hasAccessToken, getApiUnavailable } from '../../../../services/api'
 import {
   calculateRentalDays, calculateReservationTotal, createReservation, formatCurrency,
-  getProtection, protectionOptions, saveReservation,
+  getProtection, protectionOptions, updateReservation,
 } from '../../reservation.service'
 import type { ReservationDraft, ReservationRecord } from '../../reservation.types'
 import type { Vehicle } from '../../../fleet/vehicle.types'
@@ -13,7 +15,16 @@ import styles from './index.module.css'
 type ReservationFormProps = { initialVehicle?: Vehicle; existingReservation?: ReservationRecord; booking?: Partial<ReservationDraft> }
 
 function dateToInput(date: Date) {
-  return date.toISOString().slice(0, 10)
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function nextDate(date: string) {
+  const value = new Date(`${date}T00:00:00`)
+  value.setDate(value.getDate() + 1)
+  return dateToInput(value)
 }
 
 function TripFields({ title, children }: { title: string; children: ReactNode }) {
@@ -29,17 +40,18 @@ function openInvalidEditor(event: SyntheticEvent<HTMLFormElement>) {
 
 export function ReservationForm({ initialVehicle, existingReservation, booking }: ReservationFormProps) {
   const navigate = useNavigate()
+  const [vehicles, setVehicles] = useState<Vehicle[]>(initialVehicle ? [initialVehicle] : [])
   const today = dateToInput(new Date())
   const [draft, setDraft] = useState<ReservationDraft>(() => {
     if (existingReservation) return existingReservation
 
     const pickupDate = booking?.pickupDate && booking.pickupDate >= today ? booking.pickupDate : today
-    const returnDate = booking?.returnDate && booking.returnDate >= pickupDate
+    const returnDate = booking?.returnDate && booking.returnDate > pickupDate
       ? booking.returnDate
       : dateToInput(new Date(new Date(pickupDate).getTime() + 86_400_000))
 
     return {
-      vehicleId: initialVehicle?.id ?? vehicles[0].id,
+      vehicleId: initialVehicle?.id ?? '',
       pickupLocation: booking?.pickupLocation ?? '',
       returnLocation: booking?.returnLocation ?? '',
       pickupDate,
@@ -51,7 +63,9 @@ export function ReservationForm({ initialVehicle, existingReservation, booking }
     }
   })
   const [submitError, setSubmitError] = useState('')
-  const vehicle = vehicles.find((item) => item.id === draft.vehicleId) ?? vehicles[0]
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  useEffect(() => { listVehicles().then(setVehicles).catch((error: Error) => setSubmitError(error.message)) }, [])
+  const vehicle = vehicles.find((item) => item.id === draft.vehicleId) ?? initialVehicle
   const protection = getProtection(draft.protection)
   const total = calculateReservationTotal(draft)
 
@@ -65,16 +79,40 @@ export function ReservationForm({ initialVehicle, existingReservation, booking }
     })
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitError('')
+    if (!draft.vehicleId || !draft.pickupLocation.trim() || !draft.returnLocation.trim()) {
+      setSubmitError('Selecione um veículo e informe os locais de retirada e devolução.')
+      return
+    }
+    if (draft.pickupLocation.trim().length > 180 || draft.returnLocation.trim().length > 180) {
+      setSubmitError('Os locais de retirada e devolução devem ter no máximo 180 caracteres.')
+      return
+    }
+    if (draft.pickupDate < today || draft.returnDate <= draft.pickupDate) {
+      setSubmitError('A devolução deve acontecer depois da retirada, e a retirada não pode ser no passado.')
+      return
+    }
 
     try {
-      const record = createReservation(draft)
-      const reservation = saveReservation(existingReservation ? { ...record, id: existingReservation.id } : record)
-      navigate(`/confirmacao?reservation=${reservation.id}&vehicle=${vehicle.id}`)
-    } catch {
-      setSubmitError('Não foi possível finalizar a reserva. Tente novamente.')
+      if (!getSession()) {
+        setSubmitError('Entre na sua conta para finalizar a reserva.')
+        return
+      }
+      if (!hasAccessToken() && !getApiUnavailable()) {
+        setSubmitError('Sua sessão não está autenticada na API. Entre novamente para finalizar a reserva.')
+        return
+      }
+      setIsSubmitting(true)
+      const reservation = existingReservation
+        ? await updateReservation(existingReservation.id, draft)
+        : await createReservation(draft)
+      navigate(`/confirmacao?reservation=${reservation.id}&vehicle=${draft.vehicleId}`)
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Não foi possível finalizar a reserva. Tente novamente.')
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -101,12 +139,12 @@ export function ReservationForm({ initialVehicle, existingReservation, booking }
         <ReservationSummary
           draft={draft}
           protectionPrice={protection.pricePerDay}
-          total={total}
+          total={total + (vehicle?.pricePerDay ?? 0) * draft.days}
           vehicle={vehicle}
-          vehiclePrice={vehicle.pricePerDay}
+          vehiclePrice={vehicle?.pricePerDay ?? 0}
           vehicleAction={(
             <TripFields title="veículo">
-              <label>Veículo<select name="vehicle" onChange={(event) => updateDraft('vehicleId', event.target.value)} value={vehicle.id}>{vehicles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+              <label>Veículo<select name="vehicle" onChange={(event) => updateDraft('vehicleId', event.target.value)} required value={draft.vehicleId}>{vehicles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
             </TripFields>
           )}
           pickupAction={(
@@ -118,7 +156,7 @@ export function ReservationForm({ initialVehicle, existingReservation, booking }
           )}
           returnAction={(
             <TripFields title="devolução">
-              <label>Data de devolução<input min={draft.pickupDate} name="returnDate" onChange={(event) => updateDraft('returnDate', event.target.value)} required type="date" value={draft.returnDate} /></label>
+              <label>Data de devolução<input min={nextDate(draft.pickupDate)} name="returnDate" onChange={(event) => updateDraft('returnDate', event.target.value)} required type="date" value={draft.returnDate} /></label>
               <label>Horário de devolução<input name="returnTime" onChange={(event) => updateDraft('returnTime', event.target.value)} type="time" value={draft.returnTime ?? ''} /></label>
               <label>Local de devolução<input name="return" onChange={(event) => updateDraft('returnLocation', event.target.value)} required value={draft.returnLocation} /></label>
             </TripFields>
@@ -130,7 +168,7 @@ export function ReservationForm({ initialVehicle, existingReservation, booking }
           )}
         />
         {submitError && <p role="alert">{submitError}</p>}
-        <button className={styles.submit} type="submit">Finalizar reserva<span className={styles.screenReaderOnly}> de {formatCurrency(total)}</span></button>
+        <button className={styles.submit} disabled={isSubmitting} type="submit">{isSubmitting ? 'Salvando reserva…' : 'Finalizar reserva'}<span className={styles.screenReaderOnly}> de {formatCurrency(total)}</span></button>
       </div>
     </form>
   )

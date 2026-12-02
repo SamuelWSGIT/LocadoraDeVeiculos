@@ -8,5 +8,5 @@ export {
   getProtection,
   getReservation,
   protectionOptions,
-  saveReservation,
+  updateReservation,
 } from './reservation.service'

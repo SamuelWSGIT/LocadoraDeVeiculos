@@ -13,7 +13,7 @@ Projeto desenvolvido por **Samuel** para fins educativos. O site simula uma loca
 3. Em **Reservar o veículo**, defina o local, as datas, os horários e a proteção opcional. O resumo mostra o valor total antes da confirmação.
 4. Ao finalizar, a página de confirmação exibe o código da reserva e oferece opções para editar ou cancelar.
 
-O cadastro, o login e as reservas são simulados no navegador. A sessão e as reservas são armazenadas no `localStorage`.
+O catálogo, o cadastro, o login e as reservas são integrados à API Spring Boot do projeto `sprint-boot-apis-profissionais/hermexDB`. O token JWT fica no `localStorage`; frota e reservas são persistidas pelo back-end.
 
 ## Como executar
 
@@ -24,7 +24,7 @@ npm ci
 npm run dev
 ```
 
-Abra o endereço exibido pelo Vite, normalmente [http://localhost:5173/](http://localhost:5173/).
+Configure `VITE_API_URL` no arquivo `.env` (padrão: `http://localhost:8080`), inicie a API e o banco conforme as instruções do projeto `hermexDB`, e abra o endereço exibido pelo Vite, normalmente [http://localhost:5173/](http://localhost:5173/). A API deve permitir a origem do Vite em `CORS_ALLOWED_ORIGINS`. É necessário entrar ou criar uma conta para reservar.
 
 Também é possível experimentar a [aplicação publicada na Vercel](https://locadora-de-veiculos-omega.vercel.app/) sem instalar as dependências.
 

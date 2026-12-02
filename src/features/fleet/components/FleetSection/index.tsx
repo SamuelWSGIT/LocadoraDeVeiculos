@@ -1,12 +1,16 @@
-﻿import { useState } from 'react'
-import { vehicles } from '../../vehicles'
+﻿import { useEffect, useState } from 'react'
+import type { Vehicle } from '../../vehicle.types'
+import { listVehicles } from '../../vehicle.service'
 import { Icon } from '../../../../components/ui/Icon'
 import { VehicleCard } from '../VehicleCard'
 import styles from './index.module.css'
 
 export function FleetSection() {
   const [category, setCategory] = useState('')
-  const fleet = vehicles.filter((vehicle) => vehicle.subtitle)
+  const [vehicles, setVehicles] = useState<Vehicle[]>([])
+  const [error, setError] = useState('')
+  useEffect(() => { listVehicles().then(setVehicles).catch((reason: Error) => setError(reason.message)) }, [])
+  const fleet = vehicles
   const categories = [...new Set(fleet.map((vehicle) => vehicle.category))]
   const filteredVehicles = category === 'all'
     ? vehicles
@@ -28,6 +32,8 @@ export function FleetSection() {
         <div className={styles.fleetGrid}>
           {sortedVehicles.map((vehicle) => <VehicleCard key={vehicle.id} vehicle={vehicle} />)}
         </div>
+        {error && <p role="alert">{error}</p>}
+        {!error && vehicles.length === 0 && <p aria-live="polite">Carregando veículos…</p>}
       </div>
     </section>
   )
