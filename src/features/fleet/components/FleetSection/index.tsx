@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import type { Vehicle } from '../../vehicle.types'
 import { listVehicles } from '../../vehicle.service'
 import { Icon } from '../../../../components/ui/Icon'
@@ -6,15 +7,19 @@ import { VehicleCard } from '../VehicleCard'
 import styles from './index.module.css'
 
 export function FleetSection() {
+  const [searchParams] = useSearchParams()
   const [category, setCategory] = useState('')
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [error, setError] = useState('')
   useEffect(() => { listVehicles().then(setVehicles).catch((reason: Error) => setError(reason.message)) }, [])
   const fleet = vehicles
   const categories = [...new Set(fleet.map((vehicle) => vehicle.category))]
-  const filteredVehicles = category === 'all'
-    ? vehicles
-    : category ? vehicles.filter((vehicle) => vehicle.category === category) : fleet
+  const keyword = normalize(searchParams.get('search') ?? '')
+  const filteredVehicles = fleet.filter((vehicle) => {
+    const matchesCategory = !category || category === 'all' || vehicle.category === category
+    const searchableText = normalize(`${vehicle.name} ${vehicle.subtitle ?? ''} ${vehicle.category} ${vehicle.transmission}`)
+    return matchesCategory && (!keyword || searchableText.includes(keyword))
+  })
   const sortedVehicles = filteredVehicles.toSorted((first, second) => first.pricePerDay - second.pricePerDay)
 
   return (
@@ -32,9 +37,14 @@ export function FleetSection() {
         <div className={styles.fleetGrid}>
           {sortedVehicles.map((vehicle) => <VehicleCard key={vehicle.id} vehicle={vehicle} />)}
         </div>
+        {!error && vehicles.length > 0 && sortedVehicles.length === 0 && <p role="status">Nenhum veículo encontrado para essa pesquisa.</p>}
         {error && <p role="alert">{error}</p>}
         {!error && vehicles.length === 0 && <p aria-live="polite">Carregando veículos…</p>}
       </div>
     </section>
   )
+}
+
+function normalize(value: string) {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')
 }

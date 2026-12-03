@@ -163,7 +163,7 @@ export function ReservationForm({ initialVehicle, existingReservation, booking }
           )}
           daysAction={(
             <TripFields title="diárias">
-              <label>Diárias<input min="1" name="days" onChange={(event) => updateDraft('days', Number(event.target.value) || 1)} required type="number" value={draft.days} /></label>
+              <label>Diárias<input aria-label="Diárias calculadas pelas datas de retirada e devolução" readOnly type="number" value={draft.days} /></label>
             </TripFields>
           )}
         />

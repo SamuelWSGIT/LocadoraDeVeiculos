@@ -59,7 +59,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
         if (details) message = `${message} ${details}`
       }
     } catch { /* resposta sem JSON */ }
-    if (response.status === 401) { clearAccessToken(); message = 'Sua sessão expirou ou os dados de acesso estão incorretos. Entre novamente.' }
+    if (response.status === 401) { clearAccessToken(); window.dispatchEvent(new Event('hermex:auth-required')); message = 'Sua sessão expirou ou os dados de acesso estão incorretos. Entre novamente.' }
     throw new ApiError(message, response.status)
   }
   if (response.status === 204) return undefined as T

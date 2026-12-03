@@ -1,5 +1,5 @@
-﻿import { useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { clearSession, getSession, type AuthMode } from '../../../features/auth'
 import { AuthForm } from '../../../features/auth/components/AuthForm'
 import { Modal } from '../../../components/feedback/Modal'
@@ -11,7 +11,18 @@ import styles from './index.module.css'
 export function Header() {
   const [authMode, setAuthMode] = useState<AuthMode | null>(null)
   const [session, setSession] = useState(getSession)
+  useEffect(() => {
+    function handleAuthRequired() {
+      clearSession()
+      setSession(null)
+      setAuthMode('login')
+    }
+
+    window.addEventListener('hermex:auth-required', handleAuthRequired)
+    return () => window.removeEventListener('hermex:auth-required', handleAuthRequired)
+  }, [])
   const { pathname } = useLocation()
+  const [searchParams] = useSearchParams()
 
   function handleAuthSuccess() {
     setSession(getSession())
@@ -28,9 +39,9 @@ export function Header() {
       <header className={styles.siteHeader}>
         <div className={styles.siteHeaderInner}>
           <Logo />
-          <form action="#frota" className={styles.headerSearch} method="get" role="search">
+          <form action="/#frota" className={styles.headerSearch} method="get" role="search">
             <Icon name="search" size={16} />
-            <input aria-label="Pesquisar na Hermex" name="search" placeholder="O que você procura?" type="search" />
+            <input aria-label="Pesquisar na Hermex" defaultValue={searchParams.get('search') ?? ''} name="search" placeholder="O que você procura?" type="search" />
           </form>
           <nav aria-label="Navegação principal" className={styles.siteNav}>
             {session ? (

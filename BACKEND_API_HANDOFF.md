@@ -36,3 +36,11 @@ Se o `400` continuar, confira o corpo JSON recebido pelo DTO e retorne `detail`/
 `localhost` funciona só no computador do usuário. Para o site Vercel conversar com a API, publicar o contêiner em uma URL HTTPS e configurar essa URL na variável `VITE_API_URL` do build da Vercel; manter o domínio Vercel na variável `CORS_ALLOWED_ORIGINS` da API. A API está validada localmente, ainda não foi publicada em hospedagem externa.
 
 Quando concluir suas alterações, rode `npm run build` e `npm run lint` no front-end e compartilhe o resultado.
+
+
+## Validação deste handoff
+
+- O campo de diárias agora é somente leitura e deriva das datas, mantendo o resumo coerente com o cálculo do servidor.
+- Um HTTP 401 limpa o token e a sessão local e abre o login.
+- O front-end passou em npm run build e npm run lint após essas mudanças.
+- Validei uma resposta HTTP 400 da API com detail e errors por campo, além dos fluxos REST e do conflito HTTP 409.
